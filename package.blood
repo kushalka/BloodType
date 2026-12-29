@@ -1,0 +1,9 @@
+Package {
+    name: "bloodtype"
+    version: "0.1.0"
+    entry: "bloodtype.main"
+    ffi: .Some { value: Ffi {
+        symbols: ["*"],
+        windows: Link { libs: ["user32", "winmm", "shell32", "advapi32"], ld_flags: ["-Wl,/SUBSYSTEM:WINDOWS"] },
+    } }
+}

@@ -1,0 +1,1429 @@
+namespace bloodtype
+
+// ---------- Win32 FFI ----------
+
+@repr(C)
+struct GuiInfo {
+    cb_size: u32,
+    flags: u32,
+    hwnd_active: u64,
+    hwnd_focus: u64,
+    hwnd_capture: u64,
+    hwnd_menu_owner: u64,
+    hwnd_move_size: u64,
+    hwnd_caret: u64,
+    rc_l: i32,
+    rc_t: i32,
+    rc_r: i32,
+    rc_b: i32,
+}
+
+@repr(C)
+struct Input {
+    ty: u32,
+    pad: u32,
+    w_vk: u16,
+    w_scan: u16,
+    flags: u32,
+    time: u32,
+    pad2: u32,
+    extra: u64,
+    tail: u64,
+}
+
+@repr(C)
+struct Point {
+    x: i32,
+    y: i32,
+}
+
+@repr(C)
+struct Rect {
+    left: i32,
+    top: i32,
+    right: i32,
+    bottom: i32,
+}
+
+@repr(C)
+struct Msg {
+    hwnd: u64, code: u32, pad: u32, wp: u64, lp: u64, time: u32, x: i32, y: i32, extra: u32,
+}
+
+extern service Win32 {
+    fn peek(mut msg: Msg, hwnd: u64, low: u32, high: u32, remove: u32) -> i32 = "PeekMessageW"
+    fn dispatch(mut msg: Msg) -> i64 = "DispatchMessageW"
+    fn register_message(@ptr name: [u16]) -> u32 = "RegisterWindowMessageW"
+    fn post(hwnd: u64, code: u32, wp: u64, lp: u64) -> i32 = "PostMessageW"
+    fn find_window_w(@ptr class_name: [u16], @ptr title: [u16]) -> u64 = "FindWindowW"
+    fn create_icon(inst: u64, w: i32, h: i32, planes: u8, bits: u8, @ptr mask: [u8], @ptr pixels: [u8]) -> u64 = "CreateIcon"
+    fn destroy_icon(icon: u64) -> i32 = "DestroyIcon"
+    fn get_async_key_state(vk: i32) -> i16 = "GetAsyncKeyState"
+    fn get_foreground_window() -> u64 = "GetForegroundWindow"
+    fn get_window_thread_process_id(hwnd: u64, mut pid: u32) -> u32 = "GetWindowThreadProcessId"
+    fn get_class_name_w(hwnd: u64, @ptr mut buf: [u16], max: i32) -> i32 = "GetClassNameW"
+    fn get_keyboard_layout(tid: u32) -> u64 = "GetKeyboardLayout"
+    fn map_virtual_key_w(code: u32, ty: u32) -> u32 = "MapVirtualKeyW"
+    fn to_unicode_ex(vk: u32, scan: u32, @ptr state: [u8], @ptr mut buf: [u16], cch: i32, flags: u32, hkl: u64) -> i32 = "ToUnicodeEx"
+    fn get_gui_thread_info(tid: u32, mut info: GuiInfo) -> i32 = "GetGUIThreadInfo"
+    fn get_key_state(vk: i32) -> i16 = "GetKeyState"
+    fn send_input(count: u32, @ptr inputs: [Input], size: i32) -> u32 = "SendInput"
+    fn get_window_long_ptr_w(hwnd: u64, idx: i32) -> i64 = "GetWindowLongPtrW"
+    fn create_window_ex_w(ex_style: u32, @ptr class_name: [u16], @ptr title: [u16], style: u32, x: i32, y: i32, w: i32, h: i32, parent: u64, menu: u64, inst: u64, param: u64) -> u64 = "CreateWindowExW"
+    fn load_icon_w(inst: u64, name: u64) -> u64 = "LoadIconW"
+    fn create_popup_menu() -> u64 = "CreatePopupMenu"
+    fn append_menu_w(menu: u64, flags: u32, id: u64, @ptr text: [u16]) -> i32 = "AppendMenuW"
+    fn track_popup_menu(menu: u64, flags: u32, x: i32, y: i32, reserved: i32, hwnd: u64, rect: u64) -> u32 = "TrackPopupMenu"
+    fn destroy_menu(menu: u64) -> i32 = "DestroyMenu"
+    fn set_foreground_window(hwnd: u64) -> i32 = "SetForegroundWindow"
+    fn get_cursor_pos(mut pt: Point) -> i32 = "GetCursorPos"
+}
+
+extern service Shell32 {
+    fn shell_notify_icon_w(ty: u32, @ptr data: [u8]) -> i32 = "Shell_NotifyIconW"
+    fn shell_notify_icon_get_rect(@ptr id: [u8], mut rc: Rect) -> i32 = "Shell_NotifyIconGetRect"
+}
+
+extern service Advapi32 {
+    fn reg_open_key_ex_w(hkey: u64, @ptr sub: [u16], options: u32, sam: u32, mut out: u64) -> i32 = "RegOpenKeyExW"
+    fn reg_set_value_ex_w(hkey: u64, @ptr name: [u16], reserved: u32, ty: u32, @ptr data: [u16], bytes: u32) -> i32 = "RegSetValueExW"
+    fn reg_delete_value_w(hkey: u64, @ptr name: [u16]) -> i32 = "RegDeleteValueW"
+    fn reg_close_key(hkey: u64) -> i32 = "RegCloseKey"
+}
+
+extern service Winmm {
+    fn time_begin_period(ms: u32) -> u32 = "timeBeginPeriod"
+}
+
+extern service Kernel32 {
+    fn mutex(attr: u64, own: i32, @ptr name: [u16]) -> u64 = "CreateMutexW"
+    fn last_error() -> u32 = "GetLastError"
+    fn get_current_process_id() -> u32 = "GetCurrentProcessId"
+    fn get_module_handle_w(name: u64) -> u64 = "GetModuleHandleW"
+    fn get_module_file_name_w(module: u64, @ptr mut buf: [u16], size: u32) -> u32 = "GetModuleFileNameW"
+    fn get_environment_variable_w(@ptr name: [u16], @ptr mut buf: [u16], size: u32) -> u32 = "GetEnvironmentVariableW"
+    fn get_private_profile_int_w(@ptr section: [u16], @ptr key: [u16], def: i32, @ptr file: [u16]) -> u32 = "GetPrivateProfileIntW"
+    fn write_private_profile_string_w(@ptr section: [u16], @ptr key: [u16], @ptr val: [u16], @ptr file: [u16]) -> i32 = "WritePrivateProfileStringW"
+}
+
+// ---------- text helpers ----------
+
+fn cc(s: str) -> u64 {
+    let n: u64 = 0
+    for _c: u32 in s.chars() {
+        n += 1
+    }
+    n
+}
+
+fn first_cp(s: str) -> u32 {
+    let out: u32 = 0
+    for c: u32 in s.chars() {
+        out = c
+        break
+    }
+    out
+}
+
+fn is_word_cp(c: u32) -> bool {
+    (c >= 97u32 && c <= 122u32)
+        || (c >= 65u32 && c <= 90u32)
+        || (c >= 48u32 && c <= 57u32)
+        || (c >= 0x410u32 && c <= 0x44Fu32)
+        || c == 0x401u32
+        || c == 0x451u32
+        || c == 39u32
+        || c == 45u32
+}
+
+/// Lowercases ASCII and Cyrillic (UTF-8 aware).
+fn lower_str(s: str) -> str {
+    let out: Vec<u8> = Vec.with_capacity(s.len() + 4u64)
+    let n = s.len()
+    let i: u64 = 0
+    while i < n {
+        let b = s.byte(i)
+        if b == 0xD0u8 && i + 1u64 < n {
+            let b2 = s.byte(i + 1u64)
+            if b2 == 0x81u8 {
+                out.push(0xD1u8)
+                out.push(0x91u8)
+                i += 2u64
+                continue
+            } else if b2 >= 0x90u8 && b2 <= 0x9Fu8 {
+                out.push(0xD0u8)
+                out.push(b2 + 0x20u8)
+                i += 2u64
+                continue
+            } else if b2 >= 0xA0u8 && b2 <= 0xAFu8 {
+                out.push(0xD1u8)
+                out.push(b2 - 0x20u8)
+                i += 2u64
+                continue
+            }
+        }
+        if b >= 65u8 && b <= 90u8 {
+            out.push(b + 32u8)
+        } else {
+            out.push(b)
+        }
+        i += 1u64
+    }
+    std.text.from_utf8_slice(out.view_of()) ?? ""
+}
+
+fn is_upper_cp(c: u32) -> bool {
+    (c >= 65u32 && c <= 90u32) || (c >= 0x410u32 && c <= 0x42Fu32) || c == 0x401u32
+}
+
+/// Uppercases the first character if it is a lowercase ASCII/Cyrillic letter.
+fn cap_first(s: str) -> str {
+    let c0 = first_cp(s)
+    let out: Vec<u8> = Vec.with_capacity(s.len() + 4u64)
+    if c0 >= 97u32 && c0 <= 122u32 {
+        out.push((c0 - 32u32).to_u8())
+        let i: u64 = 1u64
+        while i < s.len() {
+            out.push(s.byte(i))
+            i += 1u64
+        }
+        return std.text.from_utf8_slice(out.view_of()) ?? ""
+    }
+    if c0 >= 0x430u32 && c0 <= 0x44Fu32 {
+        if c0 <= 0x43Fu32 {
+            out.push(0xD0u8)
+            out.push((0xB0u32 + (c0 - 0x430u32) - 0x20u32).to_u8())
+        } else {
+            out.push(0xD0u8)
+            out.push((0xA0u32 + (c0 - 0x440u32)).to_u8())
+        }
+        let i: u64 = 2u64
+        while i < s.len() {
+            out.push(s.byte(i))
+            i += 1u64
+        }
+        return std.text.from_utf8_slice(out.view_of()) ?? ""
+    }
+    if c0 == 0x451u32 {
+        out.push(0xD0u8)
+        out.push(0x81u8)
+        let i: u64 = 2u64
+        while i < s.len() {
+            out.push(s.byte(i))
+            i += 1u64
+        }
+        return std.text.from_utf8_slice(out.view_of()) ?? ""
+    }
+    s.clone()
+}
+
+/// Copies the capitalization style of `orig` onto the lowercase candidate.
+fn match_case(orig: str, cand: str) -> str {
+    if is_upper_cp(first_cp(orig)) {
+        cap_first(cand)
+    } else {
+        cand
+    }
+}
+
+fn char_vec(s: str) -> Vec<u32> {
+    let v: Vec<u32> = Vec.new()
+    for c: u32 in s.chars() {
+        v.push(c)
+    }
+    v
+}
+
+/// Levenshtein distance over code points.
+fn dist(a: [u32], b: [u32]) -> u64 {
+    let n = a.len()
+    let mm = b.len()
+    if n == 0u64 {
+        return mm
+    }
+    if mm == 0u64 {
+        return n
+    }
+    let prev_row: Vec<u64> = Vec.filled<u64>(mm + 1u64, 0u64)
+    let cur: Vec<u64> = Vec.filled<u64>(mm + 1u64, 0u64)
+    let j0: u64 = 0u64
+    while j0 <= mm {
+        prev_row[j0] = j0
+        j0 += 1u64
+    }
+    let i: u64 = 1u64
+    while i <= n {
+        cur[0u64] = i
+        let j: u64 = 1u64
+        while j <= mm {
+            let cost: u64 = if a[i - 1u64] == b[j - 1u64] { 0u64 } else { 1u64 }
+            let x = cur[j - 1u64] + 1u64
+            let y = prev_row[j] + 1u64
+            let z = prev_row[j - 1u64] + cost
+            cur[j] = std.num.min(std.num.min(x, y), z)
+            j += 1u64
+        }
+        let k: u64 = 0u64
+        while k <= mm {
+            prev_row[k] = cur[k]
+            k += 1u64
+        }
+        i += 1u64
+    }
+    prev_row[mm]
+}
+
+// ---------- learned model ----------
+
+struct Model {
+    words: Map<str, u64>,
+    next: Map<str, u64>,
+    ntot: Map<str, u64>,
+}
+
+fn new_model() -> Model {
+    Model {
+        words: Map.new<str, u64>(),
+        next: Map.new<str, u64>(),
+        ntot: Map.new<str, u64>(),
+    }
+}
+
+fn hist_key(prev: str, w: str) -> str {
+    "$prev $w"
+}
+
+fn learn(mut m: Model, wl: str, prev: str) {
+    let c = m.words.get(wl) ?? 0u64
+    // caps keep words.tsv/next.tsv bounded (~1 MB); new keys stop at the cap, old ones still count
+    if c > 0u64 || m.words.len() < 20000u64 {
+        m.words.insert(wl.clone(), c + 1u64)
+    }
+    if !prev.is_empty() {
+        let k = hist_key(prev, wl)
+        let bc = m.next.get(k) ?? 0u64
+        if bc > 0u64 || m.next.len() < 40000u64 {
+            m.next.insert(k, bc + 1u64)
+        }
+        let tc = m.ntot.get(prev) ?? 0u64
+        if tc > 0u64 || m.ntot.len() < 20000u64 {
+            m.ntot.insert(prev.clone(), tc + 1u64)
+        }
+    }
+}
+
+/// Picks a correction/completion for a typed word. Returns "" to keep it as is.
+fn pick(m: Model, wl: str, prev: str) -> str {
+    let n = cc(wl)
+    if n < 3u64 {
+        return ""
+    }
+    if m.words.contains(wl) {
+        return ""
+    }
+    let max_d: u64 = if n >= 8u64 { 2u64 } else if n >= 4u64 { 1u64 } else { 0u64 }
+    let av = char_vec(wl)
+    let best: str = ""
+    let best_score: u64 = 0
+    let second: u64 = 0
+    for k in m.words.keys_view() {
+        let cnt = m.words.get(k) ?? 0u64
+        if cnt == 0u64 {
+            continue
+        }
+        let kc = cc(k)
+        let sc: u64 = 0
+        if kc > n && kc <= n + 6u64 && k.starts_with(wl) {
+            sc = cnt * 4u64
+            let gap = kc - n
+            if sc > gap {
+                sc -= gap
+            } else {
+                sc = 1u64
+            }
+        } else if max_d > 0u64 {
+            let diff = if kc > n { kc - n } else { n - kc }
+            if diff > max_d {
+                continue
+            }
+            let kv = char_vec(k)
+            let d = dist(av.view_of(), kv.view_of())
+            if d == 0u64 || d > max_d {
+                continue
+            }
+            sc = cnt * 3u64 / (1u64 + d)
+        }
+        if sc == 0u64 {
+            continue
+        }
+        if !prev.is_empty() {
+            let bn = m.next.get(hist_key(prev, k)) ?? 0u64
+            sc += bn * 16u64
+        }
+        if sc > best_score {
+            second = best_score
+            best_score = sc
+            best = k.clone()
+        } else if sc > second {
+            second = sc
+        }
+    }
+    if best_score < 6u64 {
+        return ""
+    }
+    if second * 2u64 > best_score {
+        return ""
+    }
+    best
+}
+
+struct Chain {
+    text: str,
+    last: str,
+    chars: u64,
+}
+
+/// Predicts a learned continuation after `last` (lowercase word).
+fn chain(m: Model, last: str) -> Chain {
+    let out = ""
+    let cur = last.clone()
+    let chars: u64 = 0u64
+    let steps: u64 = 0u64
+    while (steps < 4u64) {
+        if steps == 0u64 && cc(cur) < 4u64 {
+            break
+        }
+        let total = m.ntot.get(cur) ?? 0u64
+        if total == 0u64 {
+            break
+        }
+        let bw = ""
+        let bc: u64 = 0u64
+        for k in m.next.keys_view() {
+            if k.starts_with(cur) && k.len() > cur.len() {
+                if k.byte(cur.len()) == 32u8 {
+                    let rest = k[cur.len() + 1u64..]
+                    if rest.contains(" ") || rest.is_empty() {
+                        continue
+                    }
+                    let c = m.next.get(k) ?? 0u64
+                    if c > bc {
+                        bc = c
+                        bw = rest.clone()
+                    }
+                }
+            }
+        }
+        if bc < 2u64 || bc * 2u64 < total || bw == last || " $out ".contains(" $bw ") {
+            break
+        }
+        if steps > 0u64 {
+            out.push(" ")
+            chars += 1u64
+        }
+        out.push(bw)
+        chars += cc(bw)
+        cur = bw.clone()
+        steps += 1u64
+    }
+    if steps > 0u64 {
+        out.push(" ")
+        chars += 1u64
+    }
+    Chain { text: out, last: cur.clone(), chars: chars }
+}
+
+// ---------- persistence ----------
+
+fn data_dir() -> str needs { std.sys.Env } {
+    let base = std.sys.Env.var_non_empty("LOCALAPPDATA") ?? "."
+    "$base\\BloodType"
+}
+
+fn ensure_dir(path: str) needs { std.sys.Fs } {
+    let _ = try { std.sys.Fs.create_dir(path)? } catch { std.sys.IoError { .. } => () }
+}
+
+fn load_text(path: str) -> str needs { std.sys.Fs } {
+    try {
+        let b = std.sys.Fs.read_regular_bounded(path, 4_000_000u64)?
+        b.to_str()?
+    } catch {
+        std.sys.IoError { .. } => "",
+        std.Malformed { .. } => "",
+    }
+}
+
+fn parse_u64_or0(s: str) -> u64 {
+    try { std.num.parse_u64(s)? } catch {
+        std.Malformed { .. } => 0u64,
+        std.Overflow { .. } => 0u64,
+    }
+}
+
+fn load_model(mut m: Model) needs { std.sys.Fs, std.sys.Env } {
+    let dir = data_dir()
+    ensure_dir(dir)
+    let wt = load_text("$dir\\words.tsv")
+    for line in wt.lines() {
+        let parts = line.split("\t")
+        if parts.len() == 2u64 {
+            let w = parts.get_view(0u64) ?? ""
+            let c = parse_u64_or0(parts.get_view(1u64) ?? "0")
+            if !w.is_empty() && c > 0u64 {
+                m.words.insert(w.to_owned(), c)
+            }
+        }
+    }
+    let nt = load_text("$dir\\next.tsv")
+    for line in nt.lines() {
+        let parts = line.split("\t")
+        if parts.len() == 2u64 {
+            let k = parts.get_view(0u64) ?? ""
+            let c = parse_u64_or0(parts.get_view(1u64) ?? "0")
+            if !k.is_empty() && c > 0u64 {
+                let sp = k.find(" ") ?? k.len()
+                let prev = k[0u64..sp]
+                let tc = m.ntot.get(prev) ?? 0u64
+                m.ntot.insert(prev.clone(), tc + c)
+                m.next.insert(k.to_owned(), c)
+            }
+        }
+    }
+}
+
+fn save_model(m: Model) needs { std.sys.Fs, std.sys.Env } {
+    let dir = data_dir()
+    ensure_dir(dir)
+    let content = ""
+    for k in m.words.keys_view() {
+        let c = m.words.get(k) ?? 0u64
+        content.push(k)
+        content.push("\t")
+        content.push_u64(c)
+        content.push("\n")
+    }
+    let _ = try { std.sys.write_text("$dir\\words.tsv", content)? } catch { std.sys.IoError { .. } => () }
+    let content2 = ""
+    for k in m.next.keys_view() {
+        let c = m.next.get(k) ?? 0u64
+        content2.push(k)
+        content2.push("\t")
+        content2.push_u64(c)
+        content2.push("\n")
+    }
+    let _ = try { std.sys.write_text("$dir\\next.tsv", content2)? } catch { std.sys.IoError { .. } => () }
+}
+
+// ---------- win32 helpers ----------
+
+fn key_down(vk: u32) -> bool needs { Win32 } {
+    Win32.get_async_key_state(vk.to_i32()) < 0i16
+}
+
+fn chord_down() -> bool needs { Win32 } {
+    key_down(17u32) || key_down(18u32) || key_down(91u32) || key_down(92u32)
+}
+
+fn excluded_class(cls: str) -> bool {
+    cls.contains("Console") || cls == "Progman" || cls == "WorkerW" || cls == "Shell_TrayWnd"
+}
+
+/// True when the foreground window looks like an editable text field with a caret.
+fn field_ok() -> bool needs { Win32, Kernel32 } {
+    let fg = Win32.get_foreground_window()
+    if fg == 0u64 {
+        return false
+    }
+    let pid: u32 = 0u32
+    let tid = Win32.get_window_thread_process_id(fg, mut pid)
+    if pid == Kernel32.get_current_process_id() {
+        return false
+    }
+    let buf: Vec<u16> = Vec.filled<u16>(64u64, 0u16)
+    let s: [u16] = std.buf.slice_mut<u16>(mut buf.items, 0u64, 64u64)
+    let n = Win32.get_class_name_w(fg, mut s, 64i32)
+    if n <= 0 {
+        return false
+    }
+    let cls = std.sys.utf16_slice_to_utf8(buf.view_of()[0u64..n.to_u64()]) ?? ""
+    if excluded_class(cls) {
+        return false
+    }
+    let g = GuiInfo {
+        cb_size: 72u32, flags: 0u32, hwnd_active: 0u64, hwnd_focus: 0u64,
+        hwnd_capture: 0u64, hwnd_menu_owner: 0u64, hwnd_move_size: 0u64,
+        hwnd_caret: 0u64, rc_l: 0i32, rc_t: 0i32, rc_r: 0i32, rc_b: 0i32,
+    }
+    let ok = Win32.get_gui_thread_info(tid, mut g)
+    if ok == 0 {
+        return false
+    }
+    if g.hwnd_caret == 0u64 {
+        return false
+    }
+    let target = if g.hwnd_focus != 0u64 { g.hwnd_focus } else { fg }
+    let tbuf: Vec<u16> = Vec.filled<u16>(64u64, 0u16)
+    let ts: [u16] = std.buf.slice_mut<u16>(mut tbuf.items, 0u64, 64u64)
+    let tn = Win32.get_class_name_w(target, mut ts, 64i32)
+    if tn > 0 {
+        let tc = std.sys.utf16_slice_to_utf8(tbuf.view_of()[0u64..tn.to_u64()]) ?? ""
+        if tc == "Edit" {
+            let style = Win32.get_window_long_ptr_w(target, -16i32)
+            if (style & 0x20i64) != 0i64 {
+                return false
+            }
+        }
+    }
+    true
+}
+
+/// Translates a virtual key through the foreground window's keyboard layout.
+fn key_char(vk: u32, shift_on: bool) -> str needs { Win32 } {
+    let fg = Win32.get_foreground_window()
+    if fg == 0u64 {
+        return ""
+    }
+    let pid: u32 = 0u32
+    let tid = Win32.get_window_thread_process_id(fg, mut pid)
+    let hkl = Win32.get_keyboard_layout(tid)
+    let scan = Win32.map_virtual_key_w(vk, 0u32)
+    let state: Vec<u8> = Vec.filled<u8>(256u64, 0u8)
+    if shift_on || key_down(16u32) || key_down(160u32) || key_down(161u32) {
+        state[16u64] = 0x80u8
+    }
+    if (Win32.get_key_state(20i32) & 1i16) != 0i16 {
+        state[20u64] = 0x01u8
+    }
+    let buf: Vec<u16> = Vec.filled<u16>(8u64, 0u16)
+    let n = {
+        let st: [u8] = state.view_of()
+        let bb: [u16] = std.buf.slice_mut<u16>(mut buf.items, 0u64, 8u64)
+        Win32.to_unicode_ex(vk, scan, st, mut bb, 8i32, 4u32, hkl)
+    }
+    if n > 0 {
+        std.sys.utf16_slice_to_utf8(buf.view_of()[0u64..n.to_u64()]) ?? ""
+    } else {
+        ""
+    }
+}
+
+fn push_key(mut v: Vec<Input>, vk: u16, scan: u16, flags: u32) {
+    v.push(Input { ty: 1u32, pad: 0u32, w_vk: vk, w_scan: scan, flags: flags, time: 0u32, pad2: 0u32, extra: 0u64, tail: 0u64 })
+}
+
+fn send_backspaces(n: u64) needs { Win32 } {
+    if n == 0u64 {
+        return
+    }
+    let events: Vec<Input> = Vec.with_capacity(n * 2u64 + 2u64)
+    let i: u64 = 0u64
+    while i < n {
+        push_key(mut events, 8u16, 0x0Eu16, 0u32)
+        push_key(mut events, 8u16, 0x0Eu16, 2u32)
+        i += 1u64
+    }
+    let ev: [Input] = events.view_of()
+    let _ = Win32.send_input(events.len().to_u32(), ev, 40i32)
+}
+
+fn send_text(s: str) needs { Win32 } {
+    if s.is_empty() {
+        return
+    }
+    let units = std.sys.utf8_to_utf16_nul(s)
+    let events: Vec<Input> = Vec.with_capacity(units.len() * 2u64 + 2u64)
+    let i: u64 = 0u64
+    while i < units.len() {
+        let u = units.get(i) ?? 0u16
+        if u != 0u16 {
+            push_key(mut events, 0u16, u, 4u32)
+            push_key(mut events, 0u16, u, 6u32)
+        }
+        i += 1u64
+    }
+    let ev: [Input] = events.view_of()
+    let _ = Win32.send_input(events.len().to_u32(), ev, 40i32)
+}
+
+// ---------- settings + tray ----------
+
+fn settings_file_w() -> Vec<u16> needs { Kernel32 } {
+    let nb = std.sys.utf8_to_utf16_nul("LOCALAPPDATA")
+    let nv: [u16] = nb.view_of()
+    let buf: Vec<u16> = Vec.filled<u16>(300u64, 0u16)
+    let sl: [u16] = std.buf.slice_mut<u16>(mut buf.items, 0u64, 300u64)
+    let n = Kernel32.get_environment_variable_w(nv, mut sl, 300u32)
+    if n >= 300u32 { return std.sys.utf8_to_utf16_nul("settings.ini") }
+    let base = std.sys.utf16_slice_to_utf8(buf.view_of()[0u64..n.to_u64()]) ?? "."
+    std.sys.utf8_to_utf16_nul("$base\\BloodType\\settings.ini")
+}
+
+fn ini_bool(key: str, def: i32) -> bool needs { Kernel32 } {
+    let sec = std.sys.utf8_to_utf16_nul("bloodtype")
+    let k = std.sys.utf8_to_utf16_nul(key)
+    let f = settings_file_w()
+    let sv: [u16] = sec.view_of()
+    let kv: [u16] = k.view_of()
+    let fv: [u16] = f.view_of()
+    Kernel32.get_private_profile_int_w(sv, kv, def, fv) != 0u32
+}
+
+fn ini_write(key: str, val: str) needs { Kernel32 } {
+    let sec = std.sys.utf8_to_utf16_nul("bloodtype")
+    let k = std.sys.utf8_to_utf16_nul(key)
+    let v = std.sys.utf8_to_utf16_nul(val)
+    let f = settings_file_w()
+    let sv: [u16] = sec.view_of()
+    let kv: [u16] = k.view_of()
+    let vv: [u16] = v.view_of()
+    let fv: [u16] = f.view_of()
+    let _ = Kernel32.write_private_profile_string_w(sv, kv, vv, fv)
+}
+
+fn load_enabled() -> bool needs { Kernel32 } {
+    ini_bool("enabled", 1i32)
+}
+
+fn load_autostart() -> bool needs { Kernel32 } {
+    ini_bool("autostart", 0i32)
+}
+
+fn store_flag(key: str, on: bool) needs { Kernel32 } {
+    ini_write(key, if on { "1" } else { "0" })
+}
+
+fn autostart_command(path: str) -> str {
+    "\"$path\" --startup"
+}
+
+fn startup_requested(args: [str]) -> bool {
+    for a in args {
+        if a == "--startup" {
+            return true
+        }
+    }
+    false
+}
+
+fn apply_autostart(on: bool) -> bool needs { Kernel32, Advapi32 } {
+    let sub = std.sys.utf8_to_utf16_nul("Software\\Microsoft\\Windows\\CurrentVersion\\Run")
+    let subv: [u16] = sub.view_of()
+    let hkey: u64 = 0u64
+    let rc = Advapi32.reg_open_key_ex_w(0xFFFFFFFF80000001u64, subv, 0u32, 0x0002u32, mut hkey)
+    if rc != 0i32 {
+        return false
+    }
+    let ok = false
+    let nm = std.sys.utf8_to_utf16_nul("BloodType")
+    let nmv: [u16] = nm.view_of()
+    if on {
+        let buf: Vec<u16> = Vec.filled<u16>(300u64, 0u16)
+        let sl: [u16] = std.buf.slice_mut<u16>(mut buf.items, 0u64, 300u64)
+        let n = Kernel32.get_module_file_name_w(0u64, mut sl, 300u32)
+        if n > 0u32 && n < 300u32 {
+            let path = std.sys.utf16_slice_to_utf8(buf.view_of()[0u64..n.to_u64()]) ?? ""
+            let quoted = std.sys.utf8_to_utf16_nul(autostart_command(path))
+            ok = Advapi32.reg_set_value_ex_w(hkey, nmv, 0u32, 1u32, quoted.view_of(), quoted.len().to_u32() * 2u32) == 0i32
+        }
+    } else {
+        let rc2 = Advapi32.reg_delete_value_w(hkey, nmv)
+        ok = rc2 == 0i32 || rc2 == 2i32
+    }
+    let _ = Advapi32.reg_close_key(hkey)
+    ok
+}
+
+fn put_u32(mut v: Vec<u8>, off: u64, val: u32) {
+    v[off] = (val & 0xFFu32).to_u8()
+    v[off + 1u64] = ((val >> 8u32) & 0xFFu32).to_u8()
+    v[off + 2u64] = ((val >> 16u32) & 0xFFu32).to_u8()
+    v[off + 3u64] = ((val >> 24u32) & 0xFFu32).to_u8()
+}
+
+fn put_u64(mut v: Vec<u8>, off: u64, val: u64) {
+    put_u32(mut v, off, (val & 0xFFFFFFFFu64).to_u32())
+    put_u32(mut v, off + 4u64, ((val >> 32u64) & 0xFFFFFFFFu64).to_u32())
+}
+
+fn put_tip(mut v: Vec<u8>, s: str) {
+    let w = std.sys.utf8_to_utf16_nul(s)
+    let lim = if w.len() < 128u64 { w.len() } else { 127u64 }
+    let i: u64 = 0u64
+    while i < lim {
+        let u = w.get(i) ?? 0u16
+        v[40u64 + i * 2u64] = (u & 0xFFu16).to_u8()
+        v[40u64 + i * 2u64 + 1u64] = ((u >> 8u16) & 0xFFu16).to_u8()
+        i += 1u64
+    }
+}
+
+fn tray_update(hwnd: u64, on: bool, action: u32) -> bool needs { Win32, Shell32 } {
+    let mask = Vec.filled<u8>(32u64, 0u8)
+    let pixels = Vec.filled<u8>(1024u64, 0u8)
+    let i: u64 = 0u64
+    while i < 256u64 {
+        let x = i % 16u64
+        let y = i / 16u64
+        let bar = y == 2u64 || y == 3u64 || y == 7u64 || y == 8u64 || y == 12u64 || y == 13u64
+        let ink = y >= 2u64 && y <= 13u64 && ((x >= 3u64 && x <= 5u64) || (bar && x >= 6u64 && x <= 10u64) || (!bar && x >= 10u64 && x <= 12u64))
+        let bg = if on { 0xFF007D72u32 } else { 0xFF585960u32 }
+        put_u32(mut pixels, i * 4u64, if ink { 0xFFFFFFFFu32 } else { bg })
+        i += 1u64
+    }
+    let icon = Win32.create_icon(0u64, 16i32, 16i32, 1u8, 32u8, mask.view_of(), pixels.view_of())
+    let d: Vec<u8> = Vec.filled<u8>(976u64, 0u8)
+    put_u32(mut d, 0u64, 976u32)
+    put_u64(mut d, 8u64, hwnd)
+    put_u32(mut d, 16u64, 1u32)
+    put_u32(mut d, 20u64, 7u32)
+    put_u32(mut d, 24u64, 0x8001u32)
+    put_u64(mut d, 32u64, if icon != 0u64 { icon } else { Win32.load_icon_w(0u64, 32512u64) })
+    let tip = if on { "BloodType — включено" } else { "BloodType — выключено" }
+    put_tip(mut d, tip)
+    let ok = Shell32.shell_notify_icon_w(action, d.view_of()) != 0i32
+    if icon != 0u64 { let _ = Win32.destroy_icon(icon) }
+    ok
+}
+
+fn tray_delete(hwnd: u64) needs { Win32, Shell32 } {
+    let d: Vec<u8> = Vec.filled<u8>(976u64, 0u8)
+    put_u32(mut d, 0u64, 976u32)
+    put_u64(mut d, 8u64, hwnd)
+    put_u32(mut d, 16u64, 1u32)
+    let _ = Shell32.shell_notify_icon_w(2u32, d.view_of())
+}
+
+fn item(menu: u64, id: u64, label: str, checked: bool) needs { Win32 } {
+    let text = std.sys.utf8_to_utf16_nul(label)
+    let flags = if checked { 8u32 } else { 0u32 }
+    let _ = Win32.append_menu_w(menu, flags, id, text.view_of())
+}
+
+fn tray_menu(hwnd: u64, st: State) -> u32 needs { Win32, Kernel32 } {
+    let menu = Win32.create_popup_menu()
+    item(menu, 1u64, "Включено", st.enabled)
+    item(menu, 4u64, "Исправлять и дополнять слова", st.correct)
+    item(menu, 5u64, "Продолжать фразы", st.phrases)
+    item(menu, 6u64, "Переключать двойным пробелом", st.toggle)
+    item(menu, 2u64, "Автозапуск с Windows", load_autostart())
+    let empty = std.sys.utf8_to_utf16_nul("")
+    let _ = Win32.append_menu_w(menu, 0x800u32, 0u64, empty.view_of())
+    item(menu, 7u64, "Автодополнение без пробела (тест)", st.auto)
+    item(menu, 3u64, "Выход", false)
+    let pt = Point { x: 0i32, y: 0i32 }
+    let _ = Win32.get_cursor_pos(mut pt)
+    let _ = Win32.set_foreground_window(hwnd)
+    let cmd = Win32.track_popup_menu(menu, 0x0102u32, pt.x, pt.y, 0i32, hwnd, 0u64)
+    let _ = Win32.destroy_menu(menu)
+    let _ = Win32.post(hwnd, 0u32, 0u64, 0u64)
+    cmd
+}
+
+fn tray_init() -> u64 needs { Win32, Kernel32, Shell32 } {
+    let cls = std.sys.utf8_to_utf16_nul("STATIC")
+    let title = std.sys.utf8_to_utf16_nul("BloodType")
+    let cv: [u16] = cls.view_of()
+    let tv: [u16] = title.view_of()
+    let hinst = Kernel32.get_module_handle_w(0u64)
+    let hwnd = Win32.create_window_ex_w(0u32, cv, tv, 0x80000000u32, 0i32, 0i32, 0i32, 0i32, 0u64, 0u64, hinst, 0u64)
+    if hwnd == 0u64 {
+        return 0u64
+    }
+    hwnd
+}
+
+// ---------- app state ----------
+
+/// One-time prefix completion for test mode. Lowercase result.
+fn complete_prefix(m: Model, wl: str) -> str {
+    let n = cc(wl)
+    if n < 3u64 {
+        return ""
+    }
+    let best: str = ""
+    let best_c: u64 = 0u64
+    let second: u64 = 0u64
+    for k in m.words.keys_view() {
+        if k.starts_with(wl) && k.len() > wl.len() && cc(k) <= n + 8u64 && !k.contains(" ") {
+            let c = m.words.get(k) ?? 0u64
+            if c > best_c {
+                second = best_c
+                best_c = c
+                best = k.clone()
+            } else if c > second {
+                second = c
+            }
+        }
+    }
+    let exact = m.words.get(wl) ?? 0u64
+    if exact > second { second = exact }
+    if best_c < 3u64 || second * 2u64 > best_c {
+        return ""
+    }
+    best
+}
+
+fn note(mut st: State, kind: str, a: str, b: str) {
+    if st.logbuf.len() > 400_000u64 { return }
+    st.logbuf.push_str("$kind\t${st.key_gap}\t$a\t$b\n")
+}
+
+fn flush_log(mut st: State) needs { std.sys.Fs, std.sys.Env } {
+    if st.logbuf.is_empty() { return }
+    let dir = data_dir()
+    ensure_dir(dir)
+    let path = "$dir\\observe.tsv"
+    let old = load_text(path)
+    if old.len() > 2_000_000u64 { st.logbuf.clear(); return }
+    let add = std.text.from_utf8_slice(st.logbuf.view_of()) ?? ""
+    let _ = try { std.sys.write_text(path, "$old$add")? } catch { std.sys.IoError { .. } => () }
+    st.logbuf.clear()
+}
+
+struct State {
+    hwnd: u64,
+    m: Model,
+    word: Vec<u8>,
+    prev: str,
+    enabled: bool,
+    correct: bool,
+    phrases: bool,
+    toggle: bool,
+    auto: bool,
+    autodone: bool,
+    key_gap: u64,
+    last_key_tick: u64,
+    logbuf: Vec<u8>,
+    last_space: bool,
+    blocked: str,
+    tainted: bool,
+    undo_active: bool,
+    undo_chain: u64,
+    undo_orig: str,
+    undo_shown: str,
+    undo_prev: str,
+    suppress_until: u64,
+    tick: u64,
+    downv: Vec<u8>,
+    held: Vec<u16>,
+    rep: Vec<u8>,
+}
+
+fn word_str(st: State) -> str {
+    std.text.from_utf8_slice(st.word.view_of()) ?? ""
+}
+
+fn clear_word(mut st: State) {
+    st.word.clear()
+    st.autodone = false
+}
+
+fn set_word(mut st: State, s: str) {
+    st.word.clear()
+    let i: u64 = 0u64
+    while i < s.len() {
+        st.word.push(s.byte(i))
+        i += 1u64
+    }
+}
+
+fn pop_last_char(mut st: State) {
+    let n = st.word.len()
+    if n == 0u64 {
+        return
+    }
+    let i = n - 1u64
+    while i > 0u64 {
+        let b = st.word.get(i) ?? 0u8
+        if (b & 0xC0u8) == 0x80u8 {
+            i -= 1u64
+        } else {
+            break
+        }
+    }
+    st.word.resize_u8(i, 0u8)
+}
+
+fn tracked(vk: u32) -> bool {
+    (vk >= 48u32 && vk <= 57u32) || (vk >= 65u32 && vk <= 90u32) || (vk >= 160u32 && vk <= 165u32) || (vk >= 186u32 && vk <= 192u32) || (vk >= 219u32 && vk <= 222u32) || vk == 8u32 || vk == 9u32 || vk == 13u32 || vk == 16u32 || vk == 17u32 || vk == 18u32 || vk == 20u32 || vk == 32u32 || (vk >= 33u32 && vk <= 40u32) || vk == 46u32 || (vk >= 96u32 && vk <= 111u32)
+}
+
+fn reset_undo(mut st: State) {
+    st.undo_active = false
+    st.undo_chain = 0u64
+    st.undo_orig = ""
+    st.undo_shown = ""
+}
+
+/// Deletes everything the last space-triggered action inserted and restores the typed word.
+fn undo_last(mut st: State) needs { Win32 } {
+    let orig = st.undo_orig
+    note(mut st, "undo", orig.clone(), "")
+    let has_fix = !orig.is_empty()
+    if st.undo_chain > 0u64 {
+        send_backspaces(st.undo_chain - 1u64)
+    }
+    if has_fix {
+        let extra: u64 = if st.undo_chain > 0u64 { 1u64 } else { 0u64 }
+        send_backspaces(cc(st.undo_shown) + extra)
+        send_text(orig)
+        learn(mut st.m, lower_str(orig), "")
+        st.blocked = lower_str(orig)
+        st.prev = st.undo_prev.clone()
+        set_word(mut st, orig)
+    } else {
+        st.blocked = ""
+        st.prev = st.undo_prev.clone()
+        clear_word(mut st)
+    }
+    st.last_space = false
+    reset_undo(mut st)
+}
+
+fn commit_word(mut st: State) {
+    let w = word_str(st)
+    if w.is_empty() || st.tainted || !st.enabled {
+        st.tainted = false
+        clear_word(mut st)
+        return
+    }
+    let wl = lower_str(w)
+    learn(mut st.m, wl.clone(), st.prev.clone())
+    st.prev = wl
+    clear_word(mut st)
+}
+
+fn on_backspace(mut st: State) needs { Win32 } {
+    if st.undo_active {
+        undo_last(mut st)
+        return
+    }
+    if st.tainted {
+        clear_word(mut st)
+        st.last_space = false
+        return
+    }
+    if st.word.is_empty() {
+        st.prev = ""
+        st.last_space = false
+        return
+    }
+    pop_last_char(mut st)
+    st.last_space = false
+}
+
+fn on_space(mut st: State) needs { Win32, Kernel32 } {
+    let w = word_str(st)
+    if w.is_empty() {
+        if st.last_space && st.toggle {
+            if field_ok() {
+                st.enabled = !st.enabled
+                note(mut st, "toggle", if st.enabled { "on" } else { "off" }, "")
+                send_backspaces(1u64)
+                st.suppress_until = st.tick + 4u64
+            }
+            st.last_space = false
+            st.blocked = ""
+        } else {
+            st.last_space = true
+        }
+        return
+    }
+    st.last_space = true
+    st.autodone = false
+    reset_undo(mut st)
+    if st.tainted {
+        st.tainted = false
+        clear_word(mut st)
+        return
+    }
+    if !st.enabled {
+        commit_word(mut st)
+        return
+    }
+    if !field_ok() {
+        clear_word(mut st)
+        return
+    }
+    let prev_before = st.prev.clone()
+    let wl = lower_str(w)
+    if !st.blocked.is_empty() && st.blocked == wl {
+        st.blocked = ""
+        commit_word(mut st)
+        return
+    }
+    st.blocked = ""
+    let cand = if st.correct { pick(st.m, wl.clone(), prev_before.clone()) } else { "" }
+    let final_l = if cand.is_empty() { wl.clone() } else { cand.clone() }
+    let shown = if cand.is_empty() { w.clone() } else { match_case(w.clone(), cand.clone()) }
+    let ch = if st.phrases { chain(st.m, final_l.clone()) } else { Chain { text: "", last: final_l.clone(), chars: 0u64 } }
+    let fixed = !cand.is_empty() && shown != w
+    if fixed { note(mut st, "fix", w.clone(), shown.clone()) }
+    if ch.chars > 0u64 { note(mut st, "chain", final_l.clone(), ch.text.clone()) }
+    if !fixed && ch.chars == 0u64 {
+        commit_word(mut st)
+        return
+    }
+    if fixed {
+        send_backspaces(cc(w) + 1u64)
+        send_text("$shown ${ch.text}")
+    } else {
+        send_text(ch.text)
+    }
+    st.suppress_until = st.tick + 6u64
+    learn(mut st.m, final_l.clone(), prev_before.clone())
+    st.prev = ch.last.clone()
+    st.undo_active = true
+    st.undo_chain = ch.chars
+    st.undo_orig = if fixed { w } else { "" }
+    st.undo_shown = shown
+    st.undo_prev = prev_before
+    st.last_space = false
+    clear_word(mut st)
+}
+
+fn is_modifier(vk: u32) -> bool {
+    vk == 16u32 || vk == 17u32 || vk == 18u32 || vk == 20u32 || (vk >= 160u32 && vk <= 165u32)
+}
+
+fn on_press(mut st: State, vk: u32) needs { Win32, Kernel32 } {
+    st.key_gap = if st.last_key_tick == 0u64 { 0u64 } else { st.tick - st.last_key_tick }
+    st.last_key_tick = st.tick
+    if is_modifier(vk) {
+        return
+    }
+    if chord_down() {
+        clear_word(mut st)
+        reset_undo(mut st)
+        st.last_space = false
+        return
+    }
+    if (vk >= 33u32 && vk <= 40u32) || vk == 46u32 {
+        st.autodone = false
+        clear_word(mut st)
+        reset_undo(mut st)
+        st.last_space = false
+        st.prev = ""
+        st.blocked = ""
+        st.tainted = false
+        return
+    }
+    if vk == 8u32 {
+        on_backspace(mut st)
+        if st.word.is_empty() { st.autodone = false }
+        return
+    }
+    if vk == 32u32 {
+        on_space(mut st)
+        return
+    }
+    if vk == 9u32 || vk == 13u32 {
+        st.autodone = false
+        if st.enabled && field_ok() {
+            commit_word(mut st)
+        } else {
+            clear_word(mut st)
+        }
+        st.prev = ""
+        st.blocked = ""
+        st.last_space = false
+        reset_undo(mut st)
+        return
+    }
+    if !field_ok() {
+        clear_word(mut st)
+        st.last_space = false
+        reset_undo(mut st)
+        return
+    }
+    let sh = (st.downv.get(16u64) ?? 0u8) != 0u8 || (st.downv.get(160u64) ?? 0u8) != 0u8 || (st.downv.get(161u64) ?? 0u8) != 0u8
+    let ch = key_char(vk, sh)
+    if ch.is_empty() {
+        return
+    }
+    let c = first_cp(ch)
+    if is_word_cp(c) {
+        reset_undo(mut st)
+        st.last_space = false
+        if st.word.len() < 128u64 {
+            st.word.push_str(ch)
+            if st.auto && st.enabled && !st.autodone && st.word.len() >= 3u64 && !st.tainted {
+                let cur = word_str(st)
+                let wl = lower_str(cur)
+                let c = complete_prefix(st.m, wl.clone())
+                if !c.is_empty() && c != wl {
+                    if c.len() > cur.len() && c.starts_with(wl) {
+                        let suffix = c[cur.len()..]
+                        note(mut st, "auto", cur.clone(), suffix.clone())
+                        send_text(suffix)
+                        set_word(mut st, "$cur$suffix")
+                        st.autodone = true
+                    }
+                }
+            }
+        } else {
+            st.tainted = true
+        }
+    } else {
+        if st.enabled {
+            commit_word(mut st)
+        } else {
+            clear_word(mut st)
+        }
+        st.prev = ""
+        st.blocked = ""
+        st.last_space = false
+        reset_undo(mut st)
+    }
+}
+
+/// Long-held keys (auto-repeat) are not visible through GetAsyncKeyState edges.
+fn is_repeatable(vk: u32) -> bool {
+    vk == 8u32 || vk == 32u32 || (vk >= 48u32 && vk <= 57u32) || (vk >= 65u32 && vk <= 90u32) || (vk >= 186u32 && vk <= 192u32) || (vk >= 219u32 && vk <= 222u32) || vk == 9u32
+}
+
+fn step(mut st: State, tick: u64) needs { Win32, Kernel32, std.sys.Fs, std.sys.Env } {
+    st.tick = tick
+    let fg = Win32.get_foreground_window()
+    if fg != st.hwnd {
+        st.hwnd = fg
+        clear_word(mut st)
+        reset_undo(mut st)
+        st.last_space = false
+        st.prev = ""
+        st.blocked = ""
+        st.tainted = false
+    }
+    let suppress = tick < st.suppress_until
+    let vk: u32 = 8u32
+    while vk < 256u32 {
+        if tracked(vk) {
+            let vi = vk.to_u64()
+            let raw = Win32.get_async_key_state(vk.to_i32())
+            let is_down: bool = raw < 0i16
+            let prev_down = st.downv.get(vi) ?? 0u8
+            if is_down {
+                if prev_down == 0u8 {
+                    st.downv[vi] = 1u8
+                    st.held[vi] = 0u16
+                    st.rep[vi] = 0u8
+                    if !suppress || (vk != 8u32 && vk != 32u32) {
+                        on_press(mut st, vk)
+                    }
+                } else {
+                    let h = (st.held.get(vi) ?? 0u16) + 1u16
+                    st.held[vi] = h
+                    if h == 62u16 && is_repeatable(vk) {
+                        st.rep[vi] = 1u8
+                        st.tainted = true
+                        reset_undo(mut st)
+                        clear_word(mut st)
+                    }
+                }
+            } else {
+                if prev_down != 0u8 {
+                    st.downv[vi] = 0u8
+                    st.rep[vi] = 0u8
+                }
+            }
+        }
+        vk += 1u32
+    }
+    if tick > 0u64 && (tick % 4000u64) == 0u64 {
+    save_model(st.m)
+    flush_log(mut st)
+    }
+}
+
+fn run() needs { Win32, Kernel32, Winmm, Shell32, Advapi32, std.sys.Fs, std.sys.Env, std.sys.Clock } {
+    let startup = startup_requested(std.os.args())
+    let name = std.sys.utf8_to_utf16_nul("Local\\BloodType.Tray")
+    let lock = Kernel32.mutex(0u64, 0i32, name.view_of())
+    if lock == 0u64 { return }
+    if Kernel32.last_error() == 183u32 {
+        if !startup {
+            let cls = std.sys.utf8_to_utf16_nul("STATIC")
+            let title = std.sys.utf8_to_utf16_nul("BloodType")
+            let prev = Win32.find_window_w(cls.view_of(), title.view_of())
+            if prev != 0u64 {
+                let _ = Win32.set_foreground_window(prev)
+                let _ = Win32.post(prev, 0x8001u32, 1u64, 0x205u64)
+            }
+        }
+        return
+    }
+    let _ = Winmm.time_begin_period(1u32)
+    let st = State {
+        hwnd: 0u64,
+        m: new_model(),
+        word: Vec.new(),
+        prev: "",
+        enabled: load_enabled(),
+        correct: ini_bool("correct", 1i32),
+        phrases: ini_bool("phrases", 1i32),
+        toggle: ini_bool("toggle", 1i32),
+        auto: ini_bool("auto", 0i32),
+        autodone: false,
+        key_gap: 0u64,
+        last_key_tick: 0u64,
+        logbuf: Vec.new(),
+        last_space: false,
+        blocked: "",
+        tainted: false,
+        undo_active: false,
+        undo_chain: 0u64,
+        undo_orig: "",
+        undo_shown: "",
+        undo_prev: "",
+        suppress_until: 0u64,
+        tick: 0u64,
+        downv: Vec.filled<u8>(256u64, 0u8),
+        held: Vec.filled<u16>(256u64, 0u16),
+        rep: Vec.filled<u8>(256u64, 0u8),
+    }
+    let tray_hwnd = tray_init()
+    if tray_hwnd == 0u64 { return }
+    load_model(mut st.m)
+    let taskbar = std.sys.utf8_to_utf16_nul("TaskbarCreated")
+    let restart = Win32.register_message(taskbar.view_of())
+    let msg = Msg { hwnd: 0u64, code: 0u32, pad: 0u32, wp: 0u64, lp: 0u64, time: 0u32, x: 0i32, y: 0i32, extra: 0u32 }
+    let ready = false
+    let quit = false
+    if !startup {
+        ready = tray_update(tray_hwnd, st.enabled, 0u32)
+        let _ = Win32.post(tray_hwnd, 0x8001u32, 1u64, 0x205u64)
+    }
+    loop (tick: u64 = 0u64) {
+        let was = st.enabled
+        while !quit && Win32.peek(mut msg, 0u64, 0u32, 0u32, 1u32) != 0i32 {
+            if msg.code == 0x8001u32 && msg.wp == 1u64 {
+                if msg.lp == 0x205u64 || msg.lp == 0x202u64 {
+                    let cmd = if msg.lp == 0x202u64 { 1u32 } else { tray_menu(tray_hwnd, st) }
+                    st.hwnd = 0u64
+                    if cmd == 1u32 { st.enabled = !st.enabled }
+                    if cmd == 2u32 {
+                        let au = !load_autostart()
+                        if apply_autostart(au) { store_flag("autostart", au) }
+                    }
+                    if cmd == 3u32 { quit = true }
+                    if cmd == 4u32 { st.correct = !st.correct; store_flag("correct", st.correct) }
+                    if cmd == 5u32 { st.phrases = !st.phrases; store_flag("phrases", st.phrases) }
+                    if cmd == 7u32 { st.auto = !st.auto; store_flag("auto", st.auto) }
+                    if cmd == 6u32 { st.toggle = !st.toggle; store_flag("toggle", st.toggle) }
+                }
+            } else if restart != 0u32 && msg.code == restart {
+                ready = false
+            } else if msg.code == 0x10u32 || msg.code == 0x12u32 {
+                quit = true
+            } else {
+                let _ = Win32.dispatch(mut msg)
+            }
+        }
+        if quit { break }
+        if !ready && tick % 125u64 == 0u64 {
+            ready = tray_update(tray_hwnd, st.enabled, 0u32)
+        }
+        if st.enabled || st.toggle { step(mut st, tick) }
+        if st.enabled != was {
+            store_flag("enabled", st.enabled)
+            ready = tray_update(tray_hwnd, st.enabled, 1u32)
+        }
+        std.time.sleep(std.time.Duration { ns: 8_000_000i64 })
+        continue(tick + 1u64)
+    }
+    flush_log(mut st)
+    save_model(st.m)
+    if tray_hwnd != 0u64 {
+        tray_delete(tray_hwnd)
+    }
+}
+
+pub fn main() needs { std.sys.Clock, std.sys.Fs, std.sys.Env } {
+    provide { Win32, Kernel32, Winmm, Shell32, Advapi32 } {
+        run()
+    }
+}
+
+// ---------- tests ----------
+
+test "autostart command and startup flag" {
+    assert autostart_command("C:\\Apps\\BloodType.exe") == "\"C:\\Apps\\BloodType.exe\" --startup"
+    let a: Vec<str> = Vec.new()
+    assert !startup_requested(a.view_of())
+    a.push("--other")
+    assert !startup_requested(a.view_of())
+    a.push("--startup")
+    assert startup_requested(a.view_of())
+}
+
+test "lower and cap" {
+    assert lower_str("Привет ПРИВЕТ Ёж") == "привет привет ёж"
+    assert cap_first("привет") == "Привет"
+    assert cap_first("ёж") == "Ёж"
+    assert cap_first("hello") == "Hello"
+    assert match_case("Прив", "привет") == "Привет"
+    assert match_case("прив", "привет") == "привет"
+    assert cap_first("работа") == "Работа"
+    assert cap_first("яблоко") == "Яблоко"
+    assert match_case("Рбота", "работа") == "Работа"
+    assert match_case("Щука", "щука") == "Щука"
+}
+
+test "distance" {
+    assert dist(char_vec("быстло").view_of(), char_vec("быстро").view_of()) == 1u64
+    assert dist(char_vec("кот").view_of(), char_vec("кит").view_of()) == 1u64
+    assert dist(char_vec("кот").view_of(), char_vec("кот").view_of()) == 0u64
+}
+
+test "pick corrections" {
+    let m = new_model()
+    learn(mut m, "привет", "")
+    learn(mut m, "привет", "")
+    learn(mut m, "привет", "")
+    learn(mut m, "привет", "")
+    learn(mut m, "пример", "")
+    assert pick(m, "прив", "") == "привет"
+    assert pick(m, "привет", "") == ""
+    assert pick(m, "быстло", "") == ""
+}
+
+test "prefix completion respects certainty" {
+    let m = new_model()
+    learn(mut m, "привет", "")
+    learn(mut m, "привет", "")
+    learn(mut m, "привет", "")
+    learn(mut m, "пример", "")
+    learn(mut m, "пример", "")
+    assert complete_prefix(m, "при") == ""
+    learn(mut m, "привет", "")
+    learn(mut m, "привет", "")
+    assert complete_prefix(m, "при") == "привет"
+    assert complete_prefix(m, "прив") == "привет"
+    assert complete_prefix(m, "привет") == ""
+}
+
+test "no duplicate greeting or spaces" {
+    let m = new_model()
+    learn(mut m, "привет", "привет")
+    learn(mut m, "привет", "привет")
+    let c = chain(m, "привет")
+    assert c.text == ""
+    assert c.chars == 0u64
+}
+
+test "pick typo and bigram" {
+    let m = new_model()
+    learn(mut m, "быстро", "")
+    learn(mut m, "быстро", "")
+    learn(mut m, "быстро", "")
+    learn(mut m, "быстро", "")
+    assert pick(m, "быстло", "") == "быстро"
+    learn(mut m, "спасибо", "")
+    learn(mut m, "большое", "спасибо")
+    learn(mut m, "большое", "спасибо")
+    let c = chain(m, "спасибо")
+    assert c.text == "большое "
+    assert c.last == "большое"
+    assert c.chars == 8u64
+}
